@@ -51,7 +51,7 @@ async fn main() -> anyhow::Result<()> {
     };
 
     tokio::select! {
-        res = kafka::consume(consumer, producer.clone(), handler) => res,
+        res = kafka::consume(&consumer, producer.clone(), handler) => res,
         _ = kafka::shutdown_signal() => Ok(()),
     }
 }

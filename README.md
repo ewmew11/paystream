@@ -50,6 +50,8 @@ flowchart LR
 
 **Event-sourced read model.** Each `payment-query` replica joins its own consumer group and reads from offset 0. It needs no database, rebuilds on restart, and scales out by adding replicas.
 
+**Readiness waits for the replay.** Until the replay finishes, `payment-query` would serve a partial read model, so `GET /health` (the process is up) and `GET /ready` (the data is complete) are separate. `/ready` compares the consumer's position on each assigned partition with the partition's high watermark and returns `503` until all of them are caught up, then `200`. Both responses list the lag per partition. Readiness latches: after the first catch-up, lag from live traffic is reported but doesn't flip the replica back to `503`. The Compose healthcheck for `payment-query` uses `/ready`.
+
 **Event-carried state.** Each event carries the payment details, so no consumer has to call another service for them.
 
 ## Run it
@@ -88,6 +90,7 @@ curl -X POST localhost:8080/payments \
 curl localhost:8081/payments/<payment_id>   # status and timeline
 curl localhost:8082/accounts/acc_bob        # balance and ledger entries
 curl localhost:8081/stats                   # counts by status, settled volume
+curl localhost:8081/ready                   # replay caught up? lag per partition
 ```
 
 To browse topics and consumer groups, start Kafka UI with `docker compose --profile ui up -d` and open http://localhost:8090.
@@ -114,7 +117,6 @@ Rust 2024 · Tokio · Axum · rdkafka (librdkafka) · SQLx · Postgres 18 · Apa
 - [ ] OpenTelemetry traces propagated through Kafka headers
 - [ ] Schema Registry with Avro or Protobuf for the event contract
 - [ ] Integration tests with Testcontainers
-- [ ] Readiness endpoint on `payment-query` that waits for the replay to catch up
 
 ## License
 

@@ -92,6 +92,12 @@ services:
     <<: *service
     command: ["payment-query"]
     ports: ["8081:8081"]
+    healthcheck:
+      # Healthy once the replay of payment.events has caught up.
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8081/ready"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
 
   kafka-ui:
     image: kafbat/kafka-ui:v1.4.2

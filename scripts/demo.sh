@@ -8,17 +8,17 @@ QUERY=${QUERY:-http://localhost:8081}
 LEDGER=${LEDGER:-http://localhost:8082}
 
 # Wait for the stack: right after `docker compose up` the services are still
-# connecting to Kafka and Postgres.
-wait_for() { # url name
+# connecting to Kafka and Postgres, and payment-query is replaying the topic.
+wait_for() { # url name [path]
   for _ in $(seq 1 90); do
-    curl -fsS --max-time 2 "$1/health" >/dev/null 2>&1 && return 0
+    curl -fsS --max-time 2 "$1${3:-/health}" >/dev/null 2>&1 && return 0
     sleep 2
   done
   echo "$2 at $1 did not become healthy. Check: docker compose logs $2" >&2
   exit 1
 }
 printf "Waiting for services"
-for svc in "$API payment-api" "$QUERY payment-query" "$LEDGER ledger-service"; do
+for svc in "$API payment-api" "$QUERY payment-query /ready" "$LEDGER ledger-service"; do
   wait_for $svc
   printf "."
 done

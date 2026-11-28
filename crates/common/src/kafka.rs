@@ -77,11 +77,14 @@ pub fn consumer(brokers: &str, group_id: &str, topics: &[&str]) -> Result<Stream
 
 /// Consume envelopes forever, calling `handler` for each one.
 ///
+/// The consumer is borrowed so callers can keep inspecting it (assignment,
+/// position) while this loop runs.
+///
 /// - Messages that don't decode go straight to the dead-letter topic.
 /// - Handler errors are retried with backoff, then dead-lettered.
 /// - The offset is committed once a message is handled or dead-lettered.
 pub async fn consume<F, Fut>(
-    consumer: StreamConsumer,
+    consumer: &StreamConsumer,
     dlq: FutureProducer,
     handler: F,
 ) -> Result<()>

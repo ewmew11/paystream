@@ -98,7 +98,7 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!(%addr, "listening");
 
     tokio::select! {
-        res = kafka::consume(consumer, producer, handler) => res,
+        res = kafka::consume(&consumer, producer, handler) => res,
         res = axum::serve(listener, app).with_graceful_shutdown(kafka::shutdown_signal()) => Ok(res?),
     }
 }
