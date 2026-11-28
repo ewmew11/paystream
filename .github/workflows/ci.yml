@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: fmt, clippy, test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  e2e:
+    name: end-to-end (docker compose)
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build
+      - run: docker compose up -d
+      - name: Wait for services
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf localhost:8080/health && curl -sf localhost:8081/health && curl -sf localhost:8082/health && exit 0
+            sleep 2
+          done
+          exit 1
+      - run: sleep 5 && ./scripts/demo.sh
+      - name: Assert ledger is balanced
+        run: curl -fsS localhost:8082/ledger/check | grep -q '"balanced":true'
+      - if: failure()
+        run: docker compose logs
