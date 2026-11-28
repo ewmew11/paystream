@@ -1,1 +1,3 @@
 /target
+# Local Postgres data dir for the integration tests
+/.pgdata

@@ -12,6 +12,22 @@ jobs:
   check:
     name: fmt, clippy, test
     runs-on: ubuntu-latest
+    services:
+      # For the ledger-service integration tests (#[sqlx::test]).
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: paystream
+          POSTGRES_PASSWORD: paystream
+          POSTGRES_DB: ledger
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U paystream -d ledger"
+          --health-interval 3s
+          --health-retries 20
+    env:
+      # Also makes build.rs compile the Postgres tests, so clippy lints them.
+      DATABASE_URL: postgres://paystream:paystream@localhost:5432/ledger
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

@@ -2,8 +2,6 @@
 //! ledger in Postgres and publishes `settled` or `declined`. Also serves
 //! account balances over HTTP.
 
-mod ledger;
-
 use std::{net::SocketAddr, time::Duration};
 
 use axum::{
@@ -19,7 +17,7 @@ use common::{
     events::{Envelope, FraudDecision, PaymentEvent},
     kafka,
 };
-use ledger::Outcome;
+use ledger_service::ledger::{self, Outcome};
 use serde_json::json;
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use tower_http::trace::TraceLayer;

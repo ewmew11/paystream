@@ -100,8 +100,19 @@ To browse topics and consumer groups, start Kafka UI with `docker compose --prof
 ```bash
 docker compose up -d kafka kafka-init postgres
 cargo run -p ledger-service     # and the other services, in separate terminals
-cargo test                      # unit tests: rules, ledger checks, projection, validation
 ```
+
+## Tests
+
+```bash
+cargo test                      # unit tests only; no Postgres or Kafka needed
+DATABASE_URL=postgres://paystream:paystream@localhost:55432/ledger cargo test   # plus the ledger tests against Postgres
+```
+
+- **Unit tests** cover the fraud rules, ledger checks, the projection, request validation, the event contract and the readiness decision (lag per partition, latching).
+- **Ledger integration tests** (`services/ledger-service/tests/ledger_postgres.rs`) run `settle` against a real Postgres with `#[sqlx::test]`, which creates a throwaway database per test and applies the migrations. They check that a settlement moves money with legs summing to zero, that a redelivered `payment_id` returns the stored outcome without moving money twice, that insufficient funds declines with balances unchanged, and that many concurrent opposite transfers between the same two accounts all settle without a deadlock.
+- `#[sqlx::test]` needs `DATABASE_URL` and a role allowed to create databases. Without it, `build.rs` compiles those tests out and `cargo test` lists one ignored placeholder, so a plain checkout passes. CI runs them against a Postgres 18 service container.
+- **End to end**, CI runs `docker compose up` and the demo script, then asserts the ledger balances.
 
 ## Footprint
 
@@ -116,7 +127,7 @@ Rust 2024 · Tokio · Axum · rdkafka (librdkafka) · SQLx · Postgres 18 · Apa
 - [ ] Transactional outbox in `ledger-service` (write the event in the same database transaction)
 - [ ] OpenTelemetry traces propagated through Kafka headers
 - [ ] Schema Registry with Avro or Protobuf for the event contract
-- [ ] Integration tests with Testcontainers
+- [ ] Integration tests for the Kafka consumers (retry, dead-lettering) with Testcontainers
 
 ## License
 
