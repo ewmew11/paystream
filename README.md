@@ -57,9 +57,11 @@ flowchart LR
 You need Docker. The first build compiles librdkafka, so it takes a few minutes.
 
 ```bash
-docker compose up -d --build
-./scripts/demo.sh
+git clone https://github.com/ewmew11/paystream && cd paystream
+docker compose up -d --build && ./scripts/demo.sh
 ```
+
+The demo script waits for the services to become healthy and polls until each payment reaches a final state, so it's safe to run straight after `up`.
 
 The demo sends payments that cover each path through the system:
 

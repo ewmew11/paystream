@@ -28,16 +28,8 @@ jobs:
     needs: check
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose build
-      - run: docker compose up -d
-      - name: Wait for services
-        run: |
-          for i in $(seq 1 60); do
-            curl -sf localhost:8080/health && curl -sf localhost:8081/health && curl -sf localhost:8082/health && exit 0
-            sleep 2
-          done
-          exit 1
-      - run: sleep 5 && ./scripts/demo.sh
+      # Exactly the command the README tells people to run.
+      - run: docker compose up -d --build && ./scripts/demo.sh
       - name: Assert ledger is balanced
         run: curl -fsS localhost:8082/ledger/check | grep -q '"balanced":true'
       - if: failure()
