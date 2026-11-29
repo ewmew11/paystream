@@ -50,3 +50,13 @@ jobs:
         run: curl -fsS localhost:8082/ledger/check | grep -q '"balanced":true'
       - if: failure()
         run: docker compose logs
+      # TEMP diagnostics for the payment-query /ready hang.
+      - if: failure()
+        run: |
+          set -x
+          docker inspect --format '{{json .State.Health}}' paystream-payment-query-1 || true
+          curl -sS -m 5 -w ' %{http_code} %{time_total}s\n' localhost:8081/health || true
+          curl -sS -m 60 -w ' %{http_code} %{time_total}s\n' localhost:8081/ready || true
+          pid=$(docker inspect --format '{{.State.Pid}}' paystream-payment-query-1)
+          sudo apt-get install -y -qq gdb >/dev/null 2>&1 || true
+          sudo gdb -p "$pid" -batch -ex 'thread apply all bt 25' 2>&1 | grep -v '^\[New LWP' | head -400 || true
