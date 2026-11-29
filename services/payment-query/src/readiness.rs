@@ -90,20 +90,37 @@ impl Gate {
 /// the projection, so readiness can lead the projection by one event.
 ///
 /// `fetch_watermarks` is a blocking broker round trip per partition, so call
-/// this from a blocking thread.
+/// this from a blocking thread. The round trips run concurrently: on the
+/// consumer's connection each one queues behind the in-flight Fetch long-poll
+/// (`fetch.wait.max.ms`, 500 ms by default), so one after another they would
+/// add up to about half a second per partition.
 pub fn measure(consumer: &StreamConsumer, topic: &str) -> Result<Vec<PartitionLag>> {
     let positions = consumer.position().context("reading consumer position")?;
-    let mut lags = Vec::new();
-    for elem in positions.elements_for_topic(topic) {
-        let (low, high) = consumer
-            .fetch_watermarks(topic, elem.partition(), WATERMARK_TIMEOUT)
-            .with_context(|| format!("fetching watermarks for partition {}", elem.partition()))?;
-        let position = match elem.offset() {
-            Offset::Offset(n) => Some(n),
-            _ => None,
-        };
-        lags.push(partition_lag(elem.partition(), position, low, high));
-    }
+    let elems = positions.elements_for_topic(topic);
+    let mut lags = std::thread::scope(|s| {
+        let probes: Vec<_> = elems
+            .iter()
+            .map(|elem| {
+                let (partition, offset) = (elem.partition(), elem.offset());
+                s.spawn(move || -> Result<PartitionLag> {
+                    let (low, high) = consumer
+                        .fetch_watermarks(topic, partition, WATERMARK_TIMEOUT)
+                        .with_context(|| {
+                            format!("fetching watermarks for partition {partition}")
+                        })?;
+                    let position = match offset {
+                        Offset::Offset(n) => Some(n),
+                        _ => None,
+                    };
+                    Ok(partition_lag(partition, position, low, high))
+                })
+            })
+            .collect();
+        probes
+            .into_iter()
+            .map(|p| p.join().expect("watermark probe panicked"))
+            .collect::<Result<Vec<_>>>()
+    })?;
     lags.sort_by_key(|p| p.partition);
     Ok(lags)
 }

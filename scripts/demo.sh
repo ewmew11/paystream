@@ -11,7 +11,7 @@ LEDGER=${LEDGER:-http://localhost:8082}
 # connecting to Kafka and Postgres, and payment-query is replaying the topic.
 wait_for() { # url name [path]
   for _ in $(seq 1 90); do
-    curl -fsS --max-time 2 "$1${3:-/health}" >/dev/null 2>&1 && return 0
+    curl -fsS --max-time 5 "$1${3:-/health}" >/dev/null 2>&1 && return 0
     sleep 2
   done
   echo "$2 at $1 did not become healthy. Check: docker compose logs $2" >&2
